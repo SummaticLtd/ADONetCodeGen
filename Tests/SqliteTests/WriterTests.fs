@@ -25,15 +25,16 @@ let private rejects(name: string, schema: string, queries: string, expected: str
         if not (message.Contains expected) then Assert.Fail $"Expected '{expected}', but got '{message}'")
 
 let WriterTestList =
-    TestList("WriterTests", [
-        generatedCodeIsUpToDate
-        rejects("a misspelt column", schema, "-- Q()\nSELECT nam FROM t", "Query Q: no such column: nam")
-        rejects("an undeclared input", schema, "-- Q()\nSELECT name FROM t WHERE id = @id", "Input @id is not declared")
-        rejects("an unused input", schema, "-- Q(@id INTEGER)\nSELECT name FROM t", "Input @id is not used")
-        rejects("an undeclared computed output", schema, "-- Q()\nSELECT count(*) AS n FROM t", "Output n is computed")
-        rejects("a wrongly declared output", schema, "-- Q() -> (name INTEGER)\nSELECT name FROM t", "Output name is declared Integer, but is Text")
-        rejects("an output that isn't returned", schema, "-- Q() -> (n INTEGER)\nSELECT name FROM t", "Output n is not returned")
-        rejects("*", schema, "-- Q()\nSELECT * FROM t", "List the columns")
-        rejects("two statements", schema, "-- Q()\nDELETE FROM t; DELETE FROM t", "one statement")
-        rejects("a table that isn't strict", "CREATE TABLE t (id INTEGER)", "", "must be STRICT")
-    ])
+    TestList("WriterTests",
+        [
+            generatedCodeIsUpToDate
+            rejects("a misspelt column", schema, "-- Q()\nSELECT nam FROM t", "Query Q: no such column: nam")
+            rejects("an undeclared input", schema, "-- Q()\nSELECT name FROM t WHERE id = @id", "Input @id is not declared")
+            rejects("an unused input", schema, "-- Q(@id INTEGER)\nSELECT name FROM t", "Input @id is not used")
+            rejects("an undeclared computed output", schema, "-- Q()\nSELECT count(*) AS n FROM t", "Output n is computed")
+            rejects("a wrongly declared output", schema, "-- Q() -> (name INTEGER)\nSELECT name FROM t", "Output name is declared Integer, but is Text")
+            rejects("an output that isn't returned", schema, "-- Q() -> (n INTEGER)\nSELECT name FROM t", "Output n is not returned")
+            rejects("*", schema, "-- Q()\nSELECT * FROM t", "List the columns")
+            rejects("two statements", schema, "-- Q()\nDELETE FROM t; DELETE FROM t", "one statement")
+            rejects("a table that isn't strict", "CREATE TABLE t (id INTEGER)", "", "must be STRICT")
+        ])

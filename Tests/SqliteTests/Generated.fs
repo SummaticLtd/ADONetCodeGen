@@ -17,10 +17,11 @@ module Schema =
         reader.GetInt32 0
     /// Creates the tables in an empty database, or runs the migrations that an older one hasn't had
     let update(conn': SqliteConnection): unit =
-        let migrations: string[] = [|
-            "ALTER TABLE event ADD COLUMN score REAL;\n"
-            "-- Names became required, which SQLite can't change in place\nCREATE TABLE new_child (id INTEGER PRIMARY KEY, name TEXT NOT NULL) STRICT;\nINSERT INTO new_child SELECT id, coalesce(name, '') FROM child;\nDROP TABLE child;\nALTER TABLE new_child RENAME TO child;\n"
-        |]
+        let migrations: string[] =
+            [|
+                "ALTER TABLE event ADD COLUMN score REAL;\n"
+                "-- Names became required, which SQLite can't change in place\nCREATE TABLE new_child (id INTEGER PRIMARY KEY, name TEXT NOT NULL) STRICT;\nINSERT INTO new_child SELECT id, coalesce(name, '') FROM child;\nDROP TABLE child;\nALTER TABLE new_child RENAME TO child;\n"
+            |]
         // Otherwise a migration that replaces a table would delete the rows that refer to it
         let foreignKeys = pragma(conn', "foreign_keys")
         execute(conn', "PRAGMA foreign_keys = 0")

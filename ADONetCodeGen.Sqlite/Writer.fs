@@ -35,17 +35,17 @@ let private read(i: int, t: NamedType) =
 
 let private rowType(columns: NamedType list) =
     [
-        "    [<Sealed>]"
-        "    type Output(" + (columns |> List.map typed |> String.concat ", ") + ") ="
-        for c in columns do $"        member _.{ident c.Name} = {ident c.Name}"
+        yield "    [<Sealed>]"
+        yield "    type Output(" + (columns |> List.map typed |> String.concat ", ") + ") ="
+        for c in columns do yield $"        member _.{ident c.Name} = {ident c.Name}"
     ]
 
 let private command(sql: string, inputs: NamedType list) =
     [
-        $"        use command' = conn'.CreateCommand(CommandText = {literal sql})"
+        yield $"        use command' = conn'.CreateCommand(CommandText = {literal sql})"
         for i in inputs do
             let value = if i.Nullable then $"(match {ident i.Name} with ValueSome x -> box x | ValueNone -> box DBNull.Value)" else ident i.Name
-            $"        command'.Parameters.AddWithValue(\"@{i.Name}\", {value}) |> ignore"
+            yield $"        command'.Parameters.AddWithValue(\"@{i.Name}\", {value}) |> ignore"
     ]
 
 /// The generated names ending in ' can't clash with an input's
@@ -55,21 +55,21 @@ let private signature(name: string, inputs: NamedType list, returned: string) =
 
 let private select(name: string, sql: string, inputs: NamedType list, columns: NamedType list) =
     [
-        signature(name, inputs, "ImmutableArray<Output>")
+        yield signature(name, inputs, "ImmutableArray<Output>")
         yield! command(sql, inputs)
-        "        use reader = command'.ExecuteReader()"
-        "        let rows = ImmutableArray.CreateBuilder<Output>()"
-        "        while reader.Read() do"
-        "            rows.Add(Output(" + (columns |> List.mapi(fun i c -> read(i, c)) |> String.concat ", ") + "))"
-        "        rows.ToImmutable()"
+        yield "        use reader = command'.ExecuteReader()"
+        yield "        let rows = ImmutableArray.CreateBuilder<Output>()"
+        yield "        while reader.Read() do"
+        yield "            rows.Add(Output(" + (columns |> List.mapi(fun i c -> read(i, c)) |> String.concat ", ") + "))"
+        yield "        rows.ToImmutable()"
     ]
 
 let private nonQuery(name: string, sql: string, inputs: NamedType list) =
     [
-        "    /// Returns the number of rows changed"
-        signature(name, inputs, "int")
+        yield "    /// Returns the number of rows changed"
+        yield signature(name, inputs, "int")
         yield! command(sql, inputs)
-        "        command'.ExecuteNonQuery()"
+        yield "        command'.ExecuteNonQuery()"
     ]
 
 let private insert(table: Table) =
@@ -80,72 +80,76 @@ let private insert(table: Table) =
     match table.RowId with
     | ValueSome id ->
         [
-            $"    /// Returns its {id}"
-            signature("insert", inputs, "int64")
+            yield $"    /// Returns its {id}"
+            yield signature("insert", inputs, "int64")
             yield! command($"{sql} RETURNING \"{id}\"", inputs)
-            "        use reader = command'.ExecuteReader()"
-            "        reader.Read() |> ignore"
-            "        reader.GetInt64 0"
+            yield "        use reader = command'.ExecuteReader()"
+            yield "        reader.Read() |> ignore"
+            yield "        reader.GetInt64 0"
         ]
     | ValueNone ->
         [
-            signature("insert", inputs, "unit")
+            yield signature("insert", inputs, "unit")
             yield! command(sql, inputs)
-            "        command'.ExecuteNonQuery() |> ignore"
+            yield "        command'.ExecuteNonQuery() |> ignore"
         ]
 
 let private moduleLines(name: string, body: string list) =
-    [ ""; "[<RequireQualifiedAccess>]"; $"module {ident name} ="; yield! body ]
+    [ ""; "[<RequireQualifiedAccess>]"; $"module {ident name} =" ] @ body
 
 /// Version 1 is the schema before any migration, and 0 is an empty database
 let private schemaModule(schemaSql: string, migrations: string list) =
     let latest = migrations.Length + 1
-    moduleLines("Schema", [
-        "    let private execute(conn': SqliteConnection, sql: string) ="
-        "        use command' = conn'.CreateCommand(CommandText = sql)"
-        "        command'.ExecuteNonQuery() |> ignore"
-        "    let private pragma(conn': SqliteConnection, name: string) ="
-        "        use command' = conn'.CreateCommand(CommandText = \"PRAGMA \" + name)"
-        "        use reader = command'.ExecuteReader()"
-        "        reader.Read() |> ignore"
-        "        reader.GetInt32 0"
-        "    /// Creates the tables in an empty database, or runs the migrations that an older one hasn't had"
-        "    let update(conn': SqliteConnection): unit ="
-        "        let migrations: string[] = [|"
-        for m in migrations do "            " + literal m
-        "        |]"
-        "        // Otherwise a migration that replaces a table would delete the rows that refer to it"
-        "        let foreignKeys = pragma(conn', \"foreign_keys\")"
-        "        execute(conn', \"PRAGMA foreign_keys = 0\")"
-        "        try"
-        "            use transaction = conn'.BeginTransaction()"
-        "            let version = pragma(conn', \"user_version\")"
-        $"            if version = 0 then execute(conn', {literal schemaSql})"
-        "            else for i in version .. migrations.Length do execute(conn', migrations.[i - 1])"
-        $"            if version < {latest} then execute(conn', \"PRAGMA user_version = {latest}\")"
-        "            transaction.Commit()"
-        "        finally execute(conn', \"PRAGMA foreign_keys = \" + string foreignKeys)"
-    ])
+    moduleLines("Schema",
+        [
+            yield "    let private execute(conn': SqliteConnection, sql: string) ="
+            yield "        use command' = conn'.CreateCommand(CommandText = sql)"
+            yield "        command'.ExecuteNonQuery() |> ignore"
+            yield "    let private pragma(conn': SqliteConnection, name: string) ="
+            yield "        use command' = conn'.CreateCommand(CommandText = \"PRAGMA \" + name)"
+            yield "        use reader = command'.ExecuteReader()"
+            yield "        reader.Read() |> ignore"
+            yield "        reader.GetInt32 0"
+            yield "    /// Creates the tables in an empty database, or runs the migrations that an older one hasn't had"
+            yield "    let update(conn': SqliteConnection): unit ="
+            yield "        let migrations: string[] ="
+            yield "            [|"
+            for m in migrations do yield "                " + literal m
+            yield "            |]"
+            yield "        // Otherwise a migration that replaces a table would delete the rows that refer to it"
+            yield "        let foreignKeys = pragma(conn', \"foreign_keys\")"
+            yield "        execute(conn', \"PRAGMA foreign_keys = 0\")"
+            yield "        try"
+            yield "            use transaction = conn'.BeginTransaction()"
+            yield "            let version = pragma(conn', \"user_version\")"
+            yield $"            if version = 0 then execute(conn', {literal schemaSql})"
+            yield "            else for i in version .. migrations.Length do execute(conn', migrations.[i - 1])"
+            yield $"            if version < {latest} then execute(conn', \"PRAGMA user_version = {latest}\")"
+            yield "            transaction.Commit()"
+            yield "        finally execute(conn', \"PRAGMA foreign_keys = \" + string foreignKeys)"
+        ])
 
 /// F# for a schema of STRICT tables, the migrations that led to it, oldest first, and queries against it. The README gives the form of the queries.
 let getGeneratedFileLines(schemaSql: string, migrations: string seq, queriesSql: string, generatedNamespace: string) =
     let schema = Schema.Read(schemaSql, queriesSql)
-    ImmutableArray.CreateRange [
-        "// This code is auto-generated"
-        $"namespace {generatedNamespace}"
-        ""
-        "open System"
-        "open System.Collections.Immutable"
-        "open Microsoft.Data.Sqlite"
-        yield! schemaModule(schemaSql, List.ofSeq migrations)
-        for table in schema.Tables do
-            let columns = table.Columns |> List.map _.Value
-            let names = columns |> List.map(fun c -> $"\"{c.Name}\"") |> String.concat ", "
-            yield! moduleLines(table.Name, rowType columns @ select("all", $"SELECT {names} FROM \"{table.Name}\"", [], columns) @ insert table)
-        for query in schema.Queries do
-            yield! moduleLines(
-                query.Name,
-                match query.Outputs with
-                | [] -> nonQuery("run", query.Sql, query.Inputs)
-                | outputs -> rowType outputs @ select("run", query.Sql, query.Inputs, outputs))
-    ]
+    let lines =
+        [
+            yield "// This code is auto-generated"
+            yield $"namespace {generatedNamespace}"
+            yield ""
+            yield "open System"
+            yield "open System.Collections.Immutable"
+            yield "open Microsoft.Data.Sqlite"
+            yield! schemaModule(schemaSql, List.ofSeq migrations)
+            for table in schema.Tables do
+                let columns = table.Columns |> List.map _.Value
+                let names = columns |> List.map(fun c -> $"\"{c.Name}\"") |> String.concat ", "
+                yield! moduleLines(table.Name, rowType columns @ select("all", $"SELECT {names} FROM \"{table.Name}\"", [], columns) @ insert table)
+            for query in schema.Queries do
+                yield! moduleLines(
+                    query.Name,
+                    match query.Outputs with
+                    | [] -> nonQuery("run", query.Sql, query.Inputs)
+                    | outputs -> rowType outputs @ select("run", query.Sql, query.Inputs, outputs))
+        ]
+    ImmutableArray.CreateRange lines
