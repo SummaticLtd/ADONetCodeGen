@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="Generated.fs" />
+    <Compile Include="WriterTests.fs" />
+    <Compile Include="GeneratedTests.fs" />
+    <Compile Include="EntryPoint.fs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="SimpleTests" Version="0.3.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\ADONetCodeGen.Sqlite\ADONetCodeGen.Sqlite.fsproj" />
+  </ItemGroup>
+
+</Project>

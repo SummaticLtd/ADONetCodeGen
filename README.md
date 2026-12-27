@@ -6,6 +6,8 @@ ADONetCodeGen generates ADO.NET code to interface with an MSSQL database (SQL Se
 
 It is similar in purpose to [SqlPlus](https://www.sqlplus.net/) and [Facil](https://github.com/cmeeren/Facil).
 
+For SQLite, see [ADONetCodeGen.Sqlite](https://github.com/SummaticLtd/ADONetCodeGen/tree/master/ADONetCodeGen.Sqlite).
+
 ## Features
 
 ADONetCodeGen supports:
